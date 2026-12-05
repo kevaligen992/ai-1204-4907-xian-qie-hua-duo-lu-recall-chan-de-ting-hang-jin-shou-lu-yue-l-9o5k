@@ -1,0 +1,65 @@
+{
+  "schedule_version": "air-coldchain-20261204-r1",
+  "rules": [
+    {
+      "rule_id": "FLT-KMG-SHA-FOG-01",
+      "origin_hub": "KMG",
+      "dest_hub": "SHA",
+      "action": "SUSPEND",
+      "priority": 100,
+      "effective_from": "2026-12-04T06:00:00Z",
+      "effective_to": "2026-12-04T12:00:00Z",
+      "reason_code": "COLDCHAIN_AIR_SUSPENDED",
+      "reason_detail": "昆明长水大雾导致沪线冷链货机早班停航",
+      "max_cartons_override": 0
+    },
+    {
+      "rule_id": "FLT-KMG-SHA-CHARTER-02",
+      "origin_hub": "KMG",
+      "dest_hub": "SHA",
+      "action": "ALLOW_CHARTER",
+      "priority": 80,
+      "effective_from": "2026-12-04T06:00:00Z",
+      "effective_to": "2026-12-04T12:00:00Z",
+      "reason_code": "VIP_CHARTER_TENTATIVE",
+      "reason_detail": "鲜花包机申请（优先级低于机场停航令）",
+      "max_cartons_override": 6
+    },
+    {
+      "rule_id": "FLT-KMG-SHA-AFTERNOON-03",
+      "origin_hub": "KMG",
+      "dest_hub": "SHA",
+      "action": "DELAY_CAP",
+      "priority": 60,
+      "effective_from": "2026-12-04T12:00:00Z",
+      "effective_to": "2026-12-04T18:00:00Z",
+      "reason_code": "COLDCHAIN_DELAY_THROTTLE",
+      "reason_detail": "午后恢复起降但冷链货舱限额6箱",
+      "max_cartons_override": 6
+    },
+    {
+      "rule_id": "FLT-KMG-PEK-CHECK-04",
+      "origin_hub": "KMG",
+      "dest_hub": "PEK",
+      "action": "DELAY_CAP",
+      "priority": 70,
+      "effective_from": "2026-12-04T10:00:00Z",
+      "effective_to": "2026-12-04T16:00:00Z",
+      "reason_code": "COLDCHAIN_PRECOOL_DELAY",
+      "reason_detail": "京线预冷复检延迟2小时并限装8箱",
+      "max_cartons_override": 8
+    },
+    {
+      "rule_id": "FLT-DLU-SHA-ICE-05",
+      "origin_hub": "DLU",
+      "dest_hub": "SHA",
+      "action": "SUSPEND",
+      "priority": 95,
+      "effective_from": "2026-12-04T00:00:00Z",
+      "effective_to": "2026-12-04T10:00:00Z",
+      "reason_code": "HIGHLAND_FROST_SUSPEND",
+      "reason_detail": "大理高原霜冻导致冷链联运早班停运",
+      "max_cartons_override": 0
+    }
+  ]
+}

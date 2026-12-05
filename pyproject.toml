@@ -1,0 +1,18 @@
+[build-system]
+requires = []
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "flower-cold-recall"
+version = "1.0.0"
+description = "Fresh-cut flower multi-channel recall with cold-chain flight suspension and vase-life embargo fulfillment gating"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.scripts]
+flower-cold-recall = "flower_cold_recall.cli:main"
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

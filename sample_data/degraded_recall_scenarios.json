@@ -1,0 +1,54 @@
+{
+  "channel_scale_attack": {
+    "description": "将 variety_bm25 单路原始分放大 1000 倍，验证 RRF 与分位数融合排序完全不变",
+    "scale_channel": "variety_bm25",
+    "scale_factor": 1000.0
+  },
+  "extreme_logits_case": {
+    "description": "极端高/低原始对数几率（±400）下校验 LogSumExp 与 Softmax 数值稳定不溢出",
+    "logits_positive": [420.0, 419.2, 415.0, -380.0],
+    "logits_negative": [-420.0, -418.5, -425.0, -440.0],
+    "temperature": 1.0
+  },
+  "zero_deliverable_query": {
+    "query_id": "Q-DEGRADED-ZERO-001",
+    "florist_id": "FL-SH-001",
+    "query_text": "红玫瑰 婚礼 蓝绣球",
+    "preferred_colors": ["深红", "湛蓝"],
+    "dest_hub": "SHA",
+    "requested_stems": 9600,
+    "min_vase_hours": 72.0,
+    "query_ts": "2026-12-04T08:30:00Z",
+    "query_vec": [0.85, 0.30, 0.50, 0.80, 0.45, 0.55],
+    "relevant_lot_ids": ["LOT-KMG-261204-01", "LOT-KMG-261204-08"]
+  },
+  "future_harvest_leak": {
+    "description": "写入未来采收批次与未来复购订单（event_ts > query_ts），校验历史时刻召回分零变化",
+    "query_ts": "2026-12-04T08:30:00Z",
+    "future_lot": {
+      "lot_id": "LOT-KMG-261205-FUTURE",
+      "cultivar_code": "ROSE-CAROLA-A",
+      "cultivar_name": "未来采收卡罗拉红玫瑰",
+      "color": "深红",
+      "grade": "特级",
+      "origin_hub": "KMG",
+      "harvest_ts": "2026-12-05T09:00:00Z",
+      "stems_per_bunch": 20,
+      "available_stems": 5000,
+      "weight_kg_per_carton": 14.0,
+      "stems_per_carton": 200,
+      "base_vase_hours": 180.0,
+      "semantic_vec": [0.99, 0.10, 0.05, 0.95, 0.20, 0.70],
+      "tags": ["红玫瑰", "卡罗拉", "婚礼", "长花期"],
+      "historical_exposure_rank": 1,
+      "historical_ctr": 0.40
+    },
+    "future_order": {
+      "florist_id": "FL-SH-001",
+      "lot_id": "LOT-YXI-261204-09",
+      "cultivar_code": "ROSE-CAPPUC-A",
+      "stems": 4000,
+      "order_ts": "2026-12-04T18:00:00Z"
+    }
+  }
+}

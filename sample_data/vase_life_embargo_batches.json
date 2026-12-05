@@ -1,0 +1,40 @@
+{
+  "normal_versions": [
+    {
+      "version_id": "EMB-20261204-V1",
+      "lot_id": "LOT-KMG-261204-06",
+      "cultivar_code": "ROSE-WHITE-B",
+      "origin_hub": "KMG",
+      "effective_from": "2026-12-04T00:00:00Z",
+      "effective_to": "2026-12-05T00:00:00Z",
+      "measured_vase_hours": 34.0,
+      "decay_grade": "BOTRYTIS_RISK",
+      "embargo_reason": "采后冷库断电2.5小时导致灰霉病斑与瓶插期跌破48h",
+      "published_by": "qc-dounan-01"
+    },
+    {
+      "version_id": "EMB-20261204-V2",
+      "lot_id": "LOT-KMG-261204-01",
+      "cultivar_code": "ROSE-CAROLA-A",
+      "origin_hub": "KMG",
+      "effective_from": "2026-12-04T07:00:00Z",
+      "effective_to": "2026-12-04T15:00:00Z",
+      "measured_vase_hours": 41.5,
+      "decay_grade": "ETHYLENE_BURN",
+      "embargo_reason": "预冷车厢乙烯超标触发卡罗拉01批次临时禁售",
+      "published_by": "qc-dounan-02"
+    }
+  ],
+  "overlapping_conflict_draft": {
+    "version_id": "EMB-20261204-V2-CONFLICT",
+    "lot_id": "LOT-KMG-261204-01",
+    "cultivar_code": "ROSE-CAROLA-A",
+    "origin_hub": "KMG",
+    "effective_from": "2026-12-04T11:00:00Z",
+    "effective_to": "2026-12-04T20:00:00Z",
+    "measured_vase_hours": 44.0,
+    "decay_grade": "CHILL_INJURY",
+    "embargo_reason": "与V2存在11:00-15:00生效窗重叠的待审禁售草稿",
+    "published_by": "qc-dounan-03"
+  }
+}

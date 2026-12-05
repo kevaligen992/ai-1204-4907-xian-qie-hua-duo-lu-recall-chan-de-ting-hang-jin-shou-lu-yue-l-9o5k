@@ -1,0 +1,51 @@
+{
+  "queries": [
+    {
+      "query_id": "Q-SH-20261204-001",
+      "florist_id": "FL-SH-001",
+      "query_text": "红玫瑰 婚礼 长花期 复古玫瑰",
+      "preferred_colors": ["深红", "亮红", "焦糖"],
+      "dest_hub": "SHA",
+      "requested_stems": 400,
+      "min_vase_hours": 72.0,
+      "query_ts": "2026-12-04T08:30:00Z",
+      "query_vec": [0.90, 0.22, 0.12, 0.85, 0.34, 0.62],
+      "relevant_lot_ids": ["LOT-YXI-261204-09", "LOT-KMG-261204-02", "LOT-CAN-261204-07"]
+    },
+    {
+      "query_id": "Q-BJ-20261204-002",
+      "florist_id": "FL-BJ-002",
+      "query_text": "粉百合 粉玫瑰 香槟 洋桔梗 婚礼",
+      "preferred_colors": ["粉白", "浅粉", "香槟"],
+      "dest_hub": "PEK",
+      "requested_stems": 240,
+      "min_vase_hours": 96.0,
+      "query_ts": "2026-12-04T13:00:00Z",
+      "query_vec": [0.45, 0.84, 0.42, 0.88, 0.35, 0.50],
+      "relevant_lot_ids": ["LOT-KMG-261204-04", "LOT-DLU-261204-03", "LOT-YXI-261204-05"]
+    },
+    {
+      "query_id": "Q-SZ-20261204-003",
+      "florist_id": "FL-SZ-003",
+      "query_text": "郁金香 蓝绣球 红玫瑰 礼盒",
+      "preferred_colors": ["正红", "湛蓝", "深红"],
+      "dest_hub": "SZX",
+      "requested_stems": 300,
+      "min_vase_hours": 60.0,
+      "query_ts": "2026-12-04T09:15:00Z",
+      "query_vec": [0.64, 0.40, 0.52, 0.76, 0.54, 0.53],
+      "relevant_lot_ids": ["LOT-CAN-261204-07", "LOT-KMG-261204-08", "LOT-KMG-261204-02"]
+    }
+  ],
+  "route_quotas": [
+    {"origin_hub": "KMG", "dest_hub": "SHA", "remaining_cartons": 12, "remaining_weight_kg": 180.0},
+    {"origin_hub": "YXI", "dest_hub": "SHA", "remaining_cartons": 10, "remaining_weight_kg": 150.0},
+    {"origin_hub": "DLU", "dest_hub": "SHA", "remaining_cartons": 8, "remaining_weight_kg": 115.0},
+    {"origin_hub": "CAN", "dest_hub": "SHA", "remaining_cartons": 14, "remaining_weight_kg": 165.0},
+    {"origin_hub": "KMG", "dest_hub": "PEK", "remaining_cartons": 10, "remaining_weight_kg": 160.0},
+    {"origin_hub": "DLU", "dest_hub": "PEK", "remaining_cartons": 9, "remaining_weight_kg": 130.0},
+    {"origin_hub": "YXI", "dest_hub": "PEK", "remaining_cartons": 11, "remaining_weight_kg": 145.0},
+    {"origin_hub": "CAN", "dest_hub": "SZX", "remaining_cartons": 16, "remaining_weight_kg": 190.0},
+    {"origin_hub": "KMG", "dest_hub": "SZX", "remaining_cartons": 4, "remaining_weight_kg": 58.0}
+  ]
+}

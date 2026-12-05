@@ -1,0 +1,43 @@
+{
+  "policy_version": "2026.12.04-v1",
+  "code_version": "flower_cold_recall-1.0.0",
+  "channels": {
+    "variety_bm25": {
+      "weight": 0.45,
+      "k1": 1.4,
+      "b": 0.65,
+      "top_n": 20
+    },
+    "vase_semantic": {
+      "weight": 0.30,
+      "top_n": 20
+    },
+    "florist_repurchase": {
+      "weight": 0.25,
+      "half_life_days": 21.0,
+      "top_n": 20
+    }
+  },
+  "fusion": {
+    "rrf_k": 60.0,
+    "quantile_blend": 0.35,
+    "rrf_blend": 0.65,
+    "logit_temperature": 1.25
+  },
+  "position_debias": {
+    "ips_eta": 0.72,
+    "propensity_floor": 0.12,
+    "debias_weight": 0.28,
+    "max_boost_ratio": 1.85
+  },
+  "fulfillment": {
+    "min_vase_hours": 48.0,
+    "default_box_stems": 200,
+    "default_max_cartons_per_route": 18,
+    "default_max_weight_kg_per_route": 240.0,
+    "delay_penalty_factor": 0.82
+  },
+  "evaluation": {
+    "default_k": 5
+  }
+}

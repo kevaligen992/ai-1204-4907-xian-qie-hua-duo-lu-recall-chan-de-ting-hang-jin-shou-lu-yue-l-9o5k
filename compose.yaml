@@ -1,0 +1,28 @@
+services:
+  flower-cold-recall:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: flower-cold-recall-4907
+    ports:
+      - "${FCR_HOST_PORT:-18207}:8000"
+    environment:
+      PYTHONPATH: /app/src
+      FCR_HOST: 0.0.0.0
+      FCR_PORT: 8000
+      FCR_DB_PATH: /app/data/flower_cold_recall.sqlite3
+      FCR_POLICY_PATH: /app/configs/floral_recall_policy.json
+      FCR_SAMPLE_DIR: /app/sample_data
+    volumes:
+      - flower_recall_data:/app/data
+      - flower_recall_exports:/app/exports
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2)"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+
+volumes:
+  flower_recall_data:
+  flower_recall_exports:
