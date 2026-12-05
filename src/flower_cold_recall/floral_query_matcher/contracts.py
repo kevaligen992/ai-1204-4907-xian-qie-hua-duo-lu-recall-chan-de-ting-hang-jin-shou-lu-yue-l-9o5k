@@ -28,9 +28,14 @@ class FloralLotProfile:
     tags: tuple[str, ...]
     historical_exposure_rank: int = 1
     historical_ctr: float = 0.1
+    # Wall-clock time at which the lot record actually entered the system. Late-arriving
+    # backfills carry an ingested_ts later than the sourcing run that should have seen them.
+    # Defaults to the event time (harvest_ts) so legacy payloads stay backward compatible.
+    ingested_ts: str | None = None
 
     @classmethod
     def from_dict(cls, raw: dict[str, Any]) -> "FloralLotProfile":
+        harvest_ts = str(raw["harvest_ts"])
         return cls(
             lot_id=str(raw["lot_id"]),
             cultivar_code=str(raw["cultivar_code"]),
@@ -38,7 +43,7 @@ class FloralLotProfile:
             color=str(raw["color"]),
             grade=str(raw["grade"]),
             origin_hub=str(raw["origin_hub"]),
-            harvest_ts=str(raw["harvest_ts"]),
+            harvest_ts=harvest_ts,
             stems_per_bunch=int(raw["stems_per_bunch"]),
             available_stems=int(raw["available_stems"]),
             weight_kg_per_carton=float(raw["weight_kg_per_carton"]),
@@ -48,6 +53,9 @@ class FloralLotProfile:
             tags=tuple(str(t) for t in raw.get("tags", ())),
             historical_exposure_rank=max(1, int(raw.get("historical_exposure_rank", 1))),
             historical_ctr=float(raw.get("historical_ctr", 0.1)),
+            ingested_ts=(
+                str(raw["ingested_ts"]) if raw.get("ingested_ts") is not None else harvest_ts
+            ),
         )
 
     def to_dict(self) -> dict[str, Any]:
@@ -68,6 +76,7 @@ class FloralLotProfile:
             "tags": list(self.tags),
             "historical_exposure_rank": self.historical_exposure_rank,
             "historical_ctr": self.historical_ctr,
+            "ingested_ts": self.ingested_ts if self.ingested_ts is not None else self.harvest_ts,
         }
 
 
@@ -78,16 +87,33 @@ class FloristOrderHistory:
     cultivar_code: str
     stems: int
     order_ts: str
+    # Wall-clock ingestion time; a late backfilled order keeps its historical order_ts while
+    # recording when it actually arrived. Defaults to order_ts for legacy payloads.
+    ingested_ts: str | None = None
 
     @classmethod
     def from_dict(cls, raw: dict[str, Any]) -> "FloristOrderHistory":
+        order_ts = str(raw["order_ts"])
         return cls(
             florist_id=str(raw["florist_id"]),
             lot_id=str(raw["lot_id"]),
             cultivar_code=str(raw["cultivar_code"]),
             stems=int(raw["stems"]),
-            order_ts=str(raw["order_ts"]),
+            order_ts=order_ts,
+            ingested_ts=(
+                str(raw["ingested_ts"]) if raw.get("ingested_ts") is not None else order_ts
+            ),
         )
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "florist_id": self.florist_id,
+            "lot_id": self.lot_id,
+            "cultivar_code": self.cultivar_code,
+            "stems": self.stems,
+            "order_ts": self.order_ts,
+            "ingested_ts": self.ingested_ts if self.ingested_ts is not None else self.order_ts,
+        }
 
 
 @dataclass(frozen=True)

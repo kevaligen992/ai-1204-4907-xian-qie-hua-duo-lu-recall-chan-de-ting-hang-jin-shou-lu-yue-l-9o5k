@@ -194,6 +194,24 @@ def build_parser() -> argparse.ArgumentParser:
     p_led.add_argument("--db", default=None, help="SQLite WAL database path")
     p_led.add_argument("--run-id", default=None, help="Optional run ID filter")
     p_led.add_argument("--export", default=None, help="Optional atomic JSON export file path")
+
+    p_src = sub.add_parser(
+        "sourcing",
+        help="Run versioned morning-market sourcing with late-backfill adjudication",
+    )
+    p_src.add_argument("--db", default=None, help="SQLite WAL database path")
+    p_src.add_argument("--query-id", default="CLI-SRC-001", help="Query identifier")
+    p_src.add_argument("--florist-id", default="FL-SH-001", help="Florist account ID")
+    p_src.add_argument("--query", default="红玫瑰 婚礼 长花期", help="Sourcing query text")
+    p_src.add_argument("--dest-hub", default="SHA", help="Destination airport hub code")
+    p_src.add_argument("--stems", type=int, default=400, help="Requested stem quantity")
+    p_src.add_argument("--as-of", default="2026-12-04T08:30:00Z", help="UTC evaluation timestamp")
+    p_src.add_argument("--now", default=None, help="Wall-clock run timestamp for backfill detection")
+    p_src.add_argument(
+        "--finalize",
+        action="store_true",
+        help="Seal the open sourcing order instead of running a new sourcing",
+    )
     return parser
 
 
@@ -258,6 +276,31 @@ def main(argv: Sequence[str] | None = None) -> int:
             if args.export:
                 receipt = runtime.ledger.export_json(args.export, run_id=args.run_id)
                 output["export_receipt"] = receipt.to_dict()
+        elif args.command == "sourcing":
+            runtime = FloralRecallRuntime(db_path=db_path, sample_dir=sample_dir)
+            query = FloristSearchQuery(
+                query_id=args.query_id,
+                florist_id=args.florist_id,
+                query_text=args.query,
+                preferred_colors=("深红", "亮红"),
+                dest_hub=args.dest_hub.upper(),
+                requested_stems=args.stems,
+                min_vase_hours=60.0,
+                query_ts=args.as_of,
+                query_vec=(0.88, 0.25, 0.18, 0.82, 0.32, 0.58),
+            )
+            if args.finalize:
+                sealed = runtime.sourcing.finalize_order(query)
+                output = {
+                    "mode": "sourcing_finalize",
+                    "finalized": sealed is not None,
+                    "version": sealed.to_dict() if sealed is not None else None,
+                }
+            else:
+                output = {
+                    "mode": "sourcing",
+                    **runtime.execute_versioned_sourcing(query, now_ts=args.now),
+                }
         else:
             parser.error(f"Unknown command: {args.command}")
             return 2

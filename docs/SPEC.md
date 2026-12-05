@@ -10,7 +10,12 @@ core.coldchain_db
  ├── floral_query_matcher (M1) ─────────────> hybrid_flower_fusion (M2)
  ├── packing_quota_filter (M5) ─────────────────────────┐
  └── M2 + M3 + M4 + M5 ────> bouquet_recall_ranker (M6) ┼──> floral_drop_ledger (M7)
+                                                            │
+ morning_market_sourcing (M8) ──编排 M1..M7，并只读其公开门面（DAG 叶节点，不被任何模块反向依赖）
 ```
+
+> M8 `morning_market_sourcing` 是版本编排层：自身不实现召回/门控算法，仅通过 M1-M7 的 `service.py`
+> 门面调用，并把一次查花的召回事实与门控指纹冻结为不可变 `SourcingVersion`，因此依赖方向保持无环。
 
 ## 2. 核心数学定义与容限
 
@@ -46,6 +51,24 @@ core.coldchain_db
 - 纠偏增益：`ips_boost = min(max_boost_ratio, 1.0 + debias_weight * (historical_ctr / propensity))`
 - 最终可履约分：`final_score = blended_fusion_score * ips_boost * delay_factor`
 - 缓存键：`SHA256(code_version, query_digest, policy_fingerprint, embargo_fingerprint, route_fingerprint, quota_fingerprint)[:24]`。任一上游版本表或超参变动即判定 `MISS_INVALIDATED` 并标明精确失效原因。
+
+### 2.5 早市查花版本与晚到补录仲裁（M8）
+
+- 事实录入时刻：花材批次与复购订单均带 `ingested_ts`（缺省回退为事件时刻 `harvest_ts/order_ts`）。晚到补录定义为 `ingested_ts > 上一版查花 run_ts`。
+- 版本血缘键：`lineage_key = SHA256(query_id, florist_id, query_ts, dest_hub)[:20]`，同一查花订单的全部修订共用一条血缘，按 `revision_seq` 单调递增。
+- 事实摘要：
+  - `recall_fact_digest = SHA256(规范化 query + 全量 lots(含 ingested_ts) + 全量 orders)[:20]`
+  - `gate_fact_digest = SHA256(embargo_fingerprint, route_fingerprint, quota_fingerprint, policy_fingerprint)[:20]`
+  - `fact_digest = SHA256(recall_fact_digest, gate_fact_digest)[:20]`
+- 仲裁状态机（系统裁定，不依赖调用方）：
+  | 条件 | 裁定 | 旧版本 | 新版本 |
+  |---|---|---|---|
+  | 血缘内无任何版本 | `INITIAL` | — | 建立 `revision_seq=1`、`OPEN` |
+  | `fact_digest` 与头部版本相同 | `UNCHANGED` | 原样返回，不写台账 | 不创建 |
+  | 存在晚到且 `event_ts < query_ts` 的历史补录，或门控指纹变化，且头部为 `OPEN` | `REVISION_OLD_ORDER` | 冻结为 `SUPERSEDED`（行不可变） | `revision_seq+1`，`parent_version_id` 指向旧版，附补录清单 |
+  | 晚到补录 `event_ts >= query_ts`（未来期），或头部已 `FINALIZED` | `NEW_PERIOD` | 保持冻结不改写 | 不创建；事实仅由后续新查花消费 |
+- 不可变性与幂等：除 `OPEN -> SUPERSEDED/FINALIZED` 生命周期迁移外，版本字段永不更新；台账采用确定性 `run_id = SRUN-<lineage_key>-R<seq>`，同版重跑命中 M7 的 `run_id` upsert，花单与折损明细不产生重复行。
+- 单版事实一致性：一个 `SourcingVersion` 内召回池、禁售/航线/配额/策略门控、IPS 排序结果与折损归因全部派生自同一版 `recall_fact_digest + gate_fact_digest`，并在 `ranked_snapshot` 内回存 M6 指纹，复核时可逐字段对账。
 
 ## 3. 退化状态码与守恒契约（M5 / M7）
 

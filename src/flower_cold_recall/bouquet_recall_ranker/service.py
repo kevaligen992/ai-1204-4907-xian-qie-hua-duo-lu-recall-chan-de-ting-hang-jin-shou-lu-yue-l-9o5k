@@ -90,6 +90,34 @@ class BouquetRecallRankerService:
         quotas = [q.to_dict() for q in self._quota.list_route_quotas()]
         return compute_payload_digest({"quotas": quotas})[:20]
 
+    def snapshot_gate_fingerprints(self, *, top_k: int | None = None) -> dict[str, str]:
+        """Expose the exact upstream digests used by a ranking run for version binding.
+
+        M8 morning-market sourcing calls this before/after a run so that a sourcing version
+        can bind itself to one immutable set of embargo/route/quota/policy facts. The policy
+        digest mirrors ``rank_deliverable_bouquets`` (including the effective top-k).
+        """
+        embargo_fp = self._embargo.active_fingerprint()
+        # Keep flight gate schedule synchronized with latest embargo fingerprint before lookup.
+        self._route_gate.sync_embargo_fingerprint(embargo_fp)
+        active_fusion = self._fusion.params
+        effective_top_k = top_k or int(
+            self._policy.get("evaluation", {}).get("default_k", 5)
+        )
+        policy_fp = compute_payload_digest(
+            {
+                "fusion": active_fusion.to_dict(),
+                "debias": self._debias_params.to_dict(),
+                "top_k": effective_top_k,
+            }
+        )[:20]
+        return {
+            "embargo_fingerprint": embargo_fp,
+            "route_fingerprint": self._route_gate.active_fingerprint(),
+            "quota_fingerprint": self._current_quota_fingerprint(),
+            "policy_fingerprint": policy_fp,
+        }
+
     def rank_deliverable_bouquets(
         self,
         query: FloristSearchQuery,
@@ -97,6 +125,7 @@ class BouquetRecallRankerService:
         *,
         override_fusion_params: FusionHyperParams | None = None,
         top_k: int | None = None,
+        run_id_override: str | None = None,
     ) -> RankedBouquetResult:
         embargo_fp = self._embargo.active_fingerprint()
         # Keep flight gate schedule synchronized with latest embargo fingerprint before lookup.
@@ -140,7 +169,7 @@ class BouquetRecallRankerService:
             return cached_hit
 
         self._run_seq += 1
-        run_id = f"RUN-{query.query_id}-{self._run_seq:04d}"
+        run_id = run_id_override or f"RUN-{query.query_id}-{self._run_seq:04d}"
         fusion_outcome = self._fusion.fuse_bundle(
             recall_bundle,
             override_params=override_fusion_params,

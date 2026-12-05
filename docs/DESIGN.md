@@ -21,6 +21,7 @@
 | 装箱运力配额与退化度量 | 校验冷藏箱数/货重配额并计算零可履约安全评估指标 | `POST /api/packing/filter` | `src/flower_cold_recall/packing_quota_filter/quota_evaluator.py` `src/flower_cold_recall/packing_quota_filter/contracts.py` `src/flower_cold_recall/packing_quota_filter/service.py` | `tests/test_packing_quota_filter.py` |
 | 可履约融合重排与缓存联动 | 结合停航/禁售/配额执行 IPS 位置纠偏重排与指纹缓存失效 | `POST /api/bouquet/rank` | `src/flower_cold_recall/bouquet_recall_ranker/fulfillment_ranker.py` `src/flower_cold_recall/bouquet_recall_ranker/contracts.py` `src/flower_cold_recall/bouquet_recall_ranker/service.py` | `tests/test_bouquet_recall_ranker.py` |
 | 召回折损归因与守恒台账 | 落盘逐批次折损原因、校验召回守恒并原子导出 JSON | `POST /api/ledger/export` | `src/flower_cold_recall/floral_drop_ledger/conservation_store.py` `src/flower_cold_recall/floral_drop_ledger/contracts.py` `src/flower_cold_recall/floral_drop_ledger/service.py` | `tests/test_floral_drop_ledger.py` |
+| 早市查花版本与晚到补录仲裁 | 冻结不可变查花版本、裁定补录为旧单修订或新一期结果、同版重跑幂等 | `POST /api/sourcing/run` `/api/sourcing/lineage` `/api/sourcing/finalize` | `src/flower_cold_recall/morning_market_sourcing/version_store.py` `src/flower_cold_recall/morning_market_sourcing/contracts.py` `src/flower_cold_recall/morning_market_sourcing/service.py` | `tests/test_morning_market_sourcing.py` |
 
 ## 3. 边界条件与可靠性设计
 
@@ -36,6 +37,7 @@
 | 空集与零正样本安全评测 | 恶劣天气停航或超大订单导致可履约候选归零或相关集为空；直觉处理易导致：直接算 Precision/Recall/F1/NDCG 抛出除零异常或报虚假 `1.0` | 显式区分 `ZERO_DELIVERABLE`、`EMPTY_GROUND_TRUTH`、`EMPTY_RECALL_POOL` 状态码与零安全指标 | `src/flower_cold_recall/packing_quota_filter/quota_evaluator.py:167` | `tests/test_packing_quota_filter.py::TestPackingQuotaFilter::test_zero_deliverable_and_empty_ground_truth_safe_metrics` |
 | 多路异构分数融合与位置纠偏 | BM25、余弦与复购量纲差异大，且尾部优质花材历史曝光偏低；直觉处理易导致：原始分直接相加被高量纲路垄断，且尾部优质品种难以翻身 | 采用中位秩分位数校准 + RRF 秩融合（单路放大 1000 倍排序不变）叠加 IPS 逆倾向位置纠偏 | `src/flower_cold_recall/hybrid_flower_fusion/rank_calibrator.py:92` | `tests/test_hybrid_flower_fusion.py::TestHybridFlowerFusion::test_channel_constant_scaling_invariance_rrf_and_quantile` |
 | 版本与参数变更缓存自动失效 | 上游禁售表、停航规则或融合超参更新后复用陈旧召回缓存；直觉处理易导致：已禁售/已停航花材继续留在缓存推荐单中且无法发现计算图成环 | 组合代码版本+查询+策略+禁售指纹+航线指纹+配额摘要作缓存键，变更即失效重算并校验阶段 DAG 无环 | `src/flower_cold_recall/bouquet_recall_ranker/fulfillment_ranker.py:80` | `tests/test_bouquet_recall_ranker.py::TestBouquetRecallRanker::test_cache_invalidation_on_embargo_and_route_fingerprint_change` |
+| 晚到补录的修订/新一期裁定 | 早市查花发出后补录批次或复购订单才入库；直觉处理易导致：回头核对时旧花单候选与排序被悄悄改写，或新查花始终看不到补录使历史复购分失真 | 以 `ingested_ts` 识别晚到事实：历史窗口内且旧单开放则冻结旧版（SUPERSEDED）并出修订版（带血缘与补录清单）；未来期或已封板则裁定新一期、旧版不动；同事实摘要重跑返回 UNCHANGED 且确定性 run_id 保证台账幂等 | `src/flower_cold_recall/morning_market_sourcing/service.py` | `tests/test_morning_market_sourcing.py` |
 
 ## 4. 核心不变式与一致性约束
 
@@ -43,6 +45,7 @@
 - 缩放与顺序不变量：将任意单路正向原始分乘以任意常数 `c > 0` 后，融合排序与融合分差值 `< 1e-12`；打乱同航线多条并发规则顺序后，胜出规则与被遮蔽规则清单完全一致。
 - 数值精度不变量：`±500` 极端 Logits 下的 `stable_logsumexp` 相对 50 位 `Decimal` 参考基线绝对误差 `< 1e-9`，且 Softmax 概率和满足 `|sum(p) - 1.0| < 1e-9`。
 - 跨模块指纹传播不变量：`vase_life_embargo` 发布或撤销版本后自动同步 `flight_route_gate` 绑定指纹，并在下次 `bouquet_recall_ranker` 检索时触发 `MISS_INVALIDATED` 重算与 `floral_drop_ledger` 更新落账。
+- 查花版本不可变与补录可复核不变量：任一 `SourcingVersion` 一经写入，除生命周期 `OPEN -> SUPERSEDED/FINALIZED` 外字段不可变；晚到补录只能生成带 `parent_version_id` 的新修订版或被裁定为新一期，绝不原地改写历史候选与排序；同一 `fact_digest` 重跑返回同一版本且台账按确定性 `run_id` 幂等，召回、门控、排序与折损归因共享同一版事实指纹。
 
 ## 5. 运行边界与非目标范围
 

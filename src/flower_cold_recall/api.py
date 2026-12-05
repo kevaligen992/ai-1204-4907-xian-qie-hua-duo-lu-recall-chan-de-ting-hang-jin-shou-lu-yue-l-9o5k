@@ -8,7 +8,7 @@ import tempfile
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Any
+from typing import Any, Sequence
 from urllib.parse import parse_qs, urlparse
 
 from .bouquet_recall_ranker import BouquetRecallRankerService
@@ -27,6 +27,11 @@ from .floral_query_matcher import (
 )
 from .flight_route_gate import FlightRouteGateService
 from .hybrid_flower_fusion import HybridFlowerFusionService
+from .morning_market_sourcing import (
+    MorningMarketSourcingService,
+    MorningSourcingStore,
+    build_lineage_key,
+)
 from .packing_quota_filter import PackingQuotaFilterService
 from .vase_life_embargo import VaseLifeEmbargoService
 
@@ -43,6 +48,9 @@ ROUTE_CATALOG: tuple[dict[str, str], ...] = (
     {"method": "POST", "path": "/api/bouquet/rank", "summary": "M6 fulfillment-aware bouquet ranking with IPS debias and ledger record"},
     {"method": "GET", "path": "/api/ledger/summary", "summary": "M7 conservation ledger summary and drop attribution breakdown"},
     {"method": "POST", "path": "/api/ledger/export", "summary": "M7 atomic JSON export of conservation ledger"},
+    {"method": "POST", "path": "/api/sourcing/run", "summary": "M8 versioned morning-market sourcing with late-backfill adjudication"},
+    {"method": "POST", "path": "/api/sourcing/lineage", "summary": "M8 list immutable sourcing-version lineage for an order"},
+    {"method": "POST", "path": "/api/sourcing/finalize", "summary": "M8 seal an open sourcing order against further revisions"},
 )
 
 
@@ -79,6 +87,15 @@ class FloralRecallRuntime:
             policy=self.policy,
         )
         self.ledger = FloralDropLedgerService(self.db)
+
+        # M8: versioned morning-market sourcing with late-backfill arbitration on top of M1-M7.
+        self.sourcing_store = MorningSourcingStore(self.db)
+        self.sourcing = MorningMarketSourcingService(
+            db_store=self.sourcing_store,
+            matcher=self.matcher,
+            ranker=self.ranker,
+            ledger=self.ledger,
+        )
 
         # Propagate M4 embargo fingerprint updates into M3 flight schedule binding automatically.
         self.embargo.on_fingerprint_change(
@@ -142,6 +159,29 @@ class FloralRecallRuntime:
             "ranking": ranked.to_dict(),
             "ledger_record": ledger_rec.to_dict() if ledger_rec is not None else None,
         }
+
+    def execute_versioned_sourcing(
+        self,
+        query: FloristSearchQuery,
+        catalog_lots: Sequence[FloralLotProfile] | None = None,
+        order_history: Sequence[FloristOrderHistory] | None = None,
+        *,
+        record_ledger: bool = True,
+        top_k: int | None = None,
+        now_ts: str | None = None,
+    ) -> dict[str, Any]:
+        """M8 entry: run sourcing under an immutable, re-verifiable version lineage."""
+        lots = list(self.catalog_lots if catalog_lots is None else catalog_lots)
+        orders = list(self.order_history if order_history is None else order_history)
+        report = self.sourcing.run_sourcing(
+            query,
+            lots,
+            orders,
+            top_k=top_k,
+            record_ledger=record_ledger,
+            now_ts=now_ts,
+        )
+        return report.to_dict()
 
 
 def dispatch(
@@ -271,6 +311,50 @@ def dispatch(
                 run_id=body.get("run_id"),
             )
             return HTTPStatus.OK, receipt.to_dict()
+
+        if verb == "POST" and route_path == "/api/sourcing/run":
+            query = FloristSearchQuery.from_dict(body.get("query", body))
+            record_flag = bool(body.get("record_ledger", True))
+            top_k = body.get("top_k")
+            lots = (
+                [FloralLotProfile.from_dict(x) for x in body["lots"]]
+                if "lots" in body
+                else None
+            )
+            orders = (
+                [FloristOrderHistory.from_dict(x) for x in body["orders"]]
+                if "orders" in body
+                else None
+            )
+            report = runtime.execute_versioned_sourcing(
+                query,
+                lots,
+                orders,
+                record_ledger=record_flag,
+                top_k=int(top_k) if top_k is not None else None,
+                now_ts=body.get("now_ts"),
+            )
+            return HTTPStatus.OK, report
+
+        if verb == "POST" and route_path == "/api/sourcing/lineage":
+            query = FloristSearchQuery.from_dict(body.get("query", body))
+            lineage = runtime.sourcing.get_lineage(query)
+            return HTTPStatus.OK, {
+                "lineage_key": build_lineage_key(query),
+                "query_id": query.query_id,
+                "version_count": len(lineage),
+                "versions": [v.to_dict() for v in lineage],
+            }
+
+        if verb == "POST" and route_path == "/api/sourcing/finalize":
+            query = FloristSearchQuery.from_dict(body.get("query", body))
+            sealed = runtime.sourcing.finalize_order(query)
+            if sealed is None:
+                return HTTPStatus.CONFLICT, {
+                    "error": "FINALIZE_REJECTED",
+                    "message": "未找到开放中的查花版本，无法封板",
+                }
+            return HTTPStatus.OK, {"finalized": True, "version": sealed.to_dict()}
 
         return HTTPStatus.NOT_FOUND, {
             "error": "NOT_FOUND",
